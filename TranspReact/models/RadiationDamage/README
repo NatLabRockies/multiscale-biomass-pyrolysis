@@ -1,0 +1,6 @@
+#Solving this system
+dCv/dt = Dv d2/dx2(Cv) + Kv - Riv Cv Ci - ksq Cv
+dCi/dt = Di d2/dx2(Ci) + Ki - Riv Cv Ci - ksq Ci
+
+Dirichlet on left side (x=0) set using prob.leftbc input
+Homogenous Neumann on right side (x=1)
