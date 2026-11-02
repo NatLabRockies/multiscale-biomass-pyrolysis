@@ -1,0 +1,60 @@
+max_step  = 100
+stop_time = 10.0
+
+# PROBLEM SIZE & GEOMETRY
+geometry.is_periodic =  0  1  1
+geometry.coord_sys   =  0       # 0 => cart
+geometry.prob_lo     =  0.0  0.0    0.0 
+geometry.prob_hi     =  1.0  0.125  0.125
+amr.n_cell           =  256  4    4
+
+# VERBOSITY
+amr.v              = 1       # verbosity in Amr
+
+# REFINEMENT
+amr.max_level       = 0       # maximum level number allowed
+amr.blocking_factor = 4       # block factor in grid generation
+amr.max_grid_size   = 8
+
+amr.regrid_int      = 2       # how often to regrid
+
+# TIME STEP CONTROL
+tr.dt             = 0.01
+
+# Tagging
+tr.tagged_vars = c1
+tr.c1_refine = 0.5
+tr.c1_refinegrad = 1e20
+
+
+#0 - periodic
+#1 - Dirichlet
+#2 - Homogenous Neumann
+#3 - Inhomogenous Neumann
+#4 - Robin
+
+tr.default_bc_lo = 1 0 0
+tr.default_bc_hi = 2 0 0
+
+# PLOTFILES
+amr.plot_file  = plt    # root name of plot file
+amr.plot_int   = 10000     # number of timesteps between plot files
+
+# CHECKPOINT
+amr.chk_file = chk      # root name of checkpoint file
+amr.chk_int  = -1       # number of timesteps between checkpoint files
+tr.hyp_order=5
+
+#tr.split_chemistry=1
+#integration.type=SUNDIALS
+#integration.sundials.type="DIRK"
+#integration.sundials.method="ARKODE_IMPLICIT_MIDPOINT_1_2"
+
+#integration.type="RungeKutta"
+#integration.rk.type=3
+
+prob.dcoeff=0.1 0.01 0.002 0.005
+prob.K=1.0 2.0 5.0 1.0
+prob.Riv=0.0 0.1 0.3 0.5
+prob.ksq=0.2 0.1 2.0 3.0
+prob.leftbc=1.0 0.2 0.1 2.0
