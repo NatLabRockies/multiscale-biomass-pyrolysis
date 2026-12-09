@@ -672,6 +672,27 @@ void TranspReact::implicit_solve_scalar(Real current_time, Real dt, int spec_id,
             }
             acoeff[ilev].setVal(acoeff_val);
 
+            // fill cell centered acoeff
+            for (MFIter mfi(phi_new[ilev], TilingIfNotGPU()); mfi.isValid(); ++mfi)
+            {
+                const Box& bx = mfi.tilebox();
+                const auto dx = geom[ilev].CellSizeArray();
+                auto prob_lo = geom[ilev].ProbLoArray();
+                auto prob_hi = geom[ilev].ProbHiArray();
+                const Box& domain = geom[ilev].Domain();
+
+                Real time = current_time; // for GPU capture
+
+                Array4<Real> sb_arr = Sborder[ilev].array(mfi);
+                Array4<Real> acoeff_arr = acoeff[ilev].array(mfi);
+
+                amrex::ParallelFor(bx, [=] AMREX_GPU_DEVICE(int i, int j, int k) {
+
+                        tr_reactions::implicit_terms(i,j,k,captured_spec_id,sb_arr,
+                                acoeff_arr,dx,prob_lo,prob_hi,time,*localprobparm); 
+                        });
+            }
+
             rhs[ilev].setVal(0.0);
             amrex::MultiFab::Saxpy(rhs[ilev], 1.0, rxn_src[ilev], spec_id, 0, 1, 0);
 
@@ -699,7 +720,7 @@ void TranspReact::implicit_solve_scalar(Real current_time, Real dt, int spec_id,
             {
                 amrex::MultiFab::Copy(err[ilev], solution[ilev], 0, 0, 1, 0);
                 amrex::Print()<<"relax_iter,rhs norm, soln norm:"<<relax_iter<<"\t"<<rhs[ilev].norm2()<<"\t"<<
-                solution[ilev].norm2()<<"\n";
+                    solution[ilev].norm2()<<"\n";
             }
         }
 
@@ -723,10 +744,10 @@ void TranspReact::implicit_solve_scalar(Real current_time, Real dt, int spec_id,
 
                 amrex::ParallelFor(gbx, [=] AMREX_GPU_DEVICE(int i, int j, int k) {
 
-                    bcoeff_arr(i,j,k)=tr_transport::specDiff(i,j,k,captured_spec_id,sb_arr,
-                                                             dx,prob_lo,prob_hi,time,*localprobparm); 
+                        bcoeff_arr(i,j,k)=tr_transport::specDiff(i,j,k,captured_spec_id,sb_arr,
+                                dx,prob_lo,prob_hi,time,*localprobparm); 
 
-                });
+                        });
             }
 
             // average cell coefficients to faces, this includes boundary faces
@@ -734,12 +755,12 @@ void TranspReact::implicit_solve_scalar(Real current_time, Real dt, int spec_id,
             for (int idim = 0; idim < AMREX_SPACEDIM; ++idim)
             {
                 const BoxArray& ba = amrex::convert(bcoeff[ilev].boxArray(), 
-                                                    IntVect::TheDimensionVector(idim));
+                        IntVect::TheDimensionVector(idim));
                 face_bcoeff[idim].define(ba, bcoeff[ilev].DistributionMap(), 1, 0);
             }
             // true argument for harmonic averaging
             amrex::average_cellcenter_to_face(GetArrOfPtrs(face_bcoeff), 
-                                              bcoeff[ilev], geom[ilev], true);
+                    bcoeff[ilev], geom[ilev], true);
 
 
             // set boundary conditions
@@ -749,68 +770,68 @@ void TranspReact::implicit_solve_scalar(Real current_time, Real dt, int spec_id,
                 const auto dx = geom[ilev].CellSizeArray();
                 auto prob_lo = geom[ilev].ProbLoArray();
                 auto prob_hi = geom[ilev].ProbHiArray();
-                const Box& domain = geom[ilev].Domain();
+                    const Box& domain = geom[ilev].Domain();
 
-                Array4<Real> bc_arr = specdata[ilev].array(mfi);
-                Array4<Real> sb_arr = Sborder[ilev].array(mfi);
-                Real time = current_time; // for GPU capture
+                    Array4<Real> bc_arr = specdata[ilev].array(mfi);
+                    Array4<Real> sb_arr = Sborder[ilev].array(mfi);
+                    Real time = current_time; // for GPU capture
 
-                Array4<Real> robin_a_arr = robin_a[ilev].array(mfi);
-                Array4<Real> robin_b_arr = robin_b[ilev].array(mfi);
-                Array4<Real> robin_f_arr = robin_f[ilev].array(mfi);
+                    Array4<Real> robin_a_arr = robin_a[ilev].array(mfi);
+                    Array4<Real> robin_b_arr = robin_b[ilev].array(mfi);
+                    Array4<Real> robin_f_arr = robin_f[ilev].array(mfi);
 
-                for (int idim = 0; idim < AMREX_SPACEDIM; ++idim)
-                {
-                    if (!geom[ilev].isPeriodic(idim))
+                    for (int idim = 0; idim < AMREX_SPACEDIM; ++idim)
                     {
-                        //note: bdryLo/bdryHi grabs the face indices from bx that are the boundary
-                        //since they are face indices, the bdry normal index is 0/n+1, n is number of cells
-                        //so the ghost cell index at left side is i-1 while it is i on the right
-                        if (bx.smallEnd(idim) == domain.smallEnd(idim))
+                        if (!geom[ilev].isPeriodic(idim))
                         {
-                            amrex::ParallelFor(amrex::bdryLo(bx, idim), [=] AMREX_GPU_DEVICE(int i, int j, int k) noexcept {
-                                tr_boundaries::species_bc(i, j, k, idim, -1, 
-                                                          captured_spec_id, sb_arr, bc_arr, robin_a_arr,
-                                                          robin_b_arr, robin_f_arr, 
-                                                          prob_lo, prob_hi, dx, time, *localprobparm);
-                            });
-                        }
-                        if (bx.bigEnd(idim) == domain.bigEnd(idim))
-                        {
-                            amrex::ParallelFor(amrex::bdryHi(bx, idim), [=] AMREX_GPU_DEVICE(int i, int j, int k) noexcept {
-                                tr_boundaries::species_bc(i, j, k, idim, +1, 
-                                                          captured_spec_id, sb_arr, bc_arr, robin_a_arr, 
-                                                          robin_b_arr, robin_f_arr,
-                                                          prob_lo, prob_hi, dx, time, *localprobparm);
-                            });
+                            //note: bdryLo/bdryHi grabs the face indices from bx that are the boundary
+                            //since they are face indices, the bdry normal index is 0/n+1, n is number of cells
+                            //so the ghost cell index at left side is i-1 while it is i on the right
+                            if (bx.smallEnd(idim) == domain.smallEnd(idim))
+                            {
+                                amrex::ParallelFor(amrex::bdryLo(bx, idim), [=] AMREX_GPU_DEVICE(int i, int j, int k) noexcept {
+                                    tr_boundaries::species_bc(i, j, k, idim, -1, 
+                                                              captured_spec_id, sb_arr, bc_arr, robin_a_arr,
+                                                              robin_b_arr, robin_f_arr, 
+                                                              prob_lo, prob_hi, dx, time, *localprobparm);
+                                });
+                            }
+                            if (bx.bigEnd(idim) == domain.bigEnd(idim))
+                            {
+                                amrex::ParallelFor(amrex::bdryHi(bx, idim), [=] AMREX_GPU_DEVICE(int i, int j, int k) noexcept {
+                                    tr_boundaries::species_bc(i, j, k, idim, +1, 
+                                                              captured_spec_id, sb_arr, bc_arr, robin_a_arr, 
+                                                              robin_b_arr, robin_f_arr,
+                                                              prob_lo, prob_hi, dx, time, *localprobparm);
+                                });
+                            }
                         }
                     }
                 }
-            }
 
-            if(using_ib)
-            {
-                null_bcoeff_at_ib(ilev,face_bcoeff,Sborder[ilev],conjsolve);
-                set_explicit_fluxes_at_ib(ilev,rhs[ilev],acoeff[ilev],
-                                          Sborder[ilev],
-                                          current_time,spec_id,conjsolve);
-            }
+                if(using_ib)
+                {
+                    null_bcoeff_at_ib(ilev,face_bcoeff,Sborder[ilev],conjsolve);
+                    set_explicit_fluxes_at_ib(ilev,rhs[ilev],acoeff[ilev],
+                                              Sborder[ilev],
+                                              current_time,spec_id,conjsolve);
+                }
 
-            linsolve_ptr->setACoeffs(ilev, acoeff[ilev]);
+                linsolve_ptr->setACoeffs(ilev, acoeff[ilev]);
 
-            // set b with diffusivities
-            linsolve_ptr->setBCoeffs(ilev, amrex::GetArrOfConstPtrs(face_bcoeff));
+                // set b with diffusivities
+                linsolve_ptr->setBCoeffs(ilev, amrex::GetArrOfConstPtrs(face_bcoeff));
 
-            // bc's are stored in the ghost cells
-            if(mixedbc)
-            {
-                linsolve_ptr->setLevelBC(ilev, &(specdata[ilev]), &(robin_a[ilev]), 
-                                         &(robin_b[ilev]), &(robin_f[ilev]));
-            }
-            else
-            {
-                linsolve_ptr->setLevelBC(ilev, &(specdata[ilev]));
-            }
+                // bc's are stored in the ghost cells
+                if(mixedbc)
+                {
+                    linsolve_ptr->setLevelBC(ilev, &(specdata[ilev]), &(robin_a[ilev]), 
+                                             &(robin_b[ilev]), &(robin_f[ilev]));
+                }
+                else
+                {
+                    linsolve_ptr->setLevelBC(ilev, &(specdata[ilev]));
+                }
         }
 
         MLMG mlmg(*linsolve_ptr);
@@ -919,7 +940,7 @@ void TranspReact::transform_variables(Vector<MultiFab>& Sborder,amrex::Real cur_
 
             });
         }
-        
+
         //fill patching with new transformed variables        
         FillPatch(lev, cur_time+dt, Sborder[lev], 0, Sborder[lev].nComp());
     }
