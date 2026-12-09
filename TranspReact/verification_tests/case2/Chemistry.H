@@ -11,6 +11,17 @@
 using namespace amrex;
 namespace tr_reactions
 {
+    AMREX_GPU_DEVICE AMREX_FORCE_INLINE
+    void implicit_terms(int i, int j, int k, int spec_id,
+                        Array4<Real> const& sb_arr,
+                        Array4<Real> const& acoeff_arr,
+                        GpuArray<Real, AMREX_SPACEDIM> dx,
+                        GpuArray<Real, AMREX_SPACEDIM> prob_lo,
+                        GpuArray<Real, AMREX_SPACEDIM> prob_hi,
+                        const Real time, ProbParm const& prob_parm)
+    {
+    }
+
     AMREX_GPU_DEVICE AMREX_INLINE
         void production_rate(int i, int j, int k,
                 Array4<Real> const& phi,
