@@ -30,7 +30,7 @@ Description
 \*---------------------------------------------------------------------------*/
 
 {
-    dimensionedScalar totalMass = fvc::domainIntegrate(poro*rho);
+    dimensionedScalar totalMass = fvc::domainIntegrate(rho);
 
     scalar sumLocalContErr =
         (fvc::domainIntegrate(mag(rho - poro*thermo.rho()))/totalMass).value();

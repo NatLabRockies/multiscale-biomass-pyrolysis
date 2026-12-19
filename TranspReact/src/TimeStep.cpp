@@ -81,15 +81,11 @@ void TranspReact::find_transp_timescales(int lev,amrex::Real cur_time,
                 for(int c=0;c<NUM_SPECIES;c++)
                 {
                     amrex::Real dcoeff=0.0;
-                    amrex::Real specvel=0.0;
 
                     if(!steady_species[c] && !unsolved_species[c])
                     {
                         dcoeff=tr_transport::specDiff(i,j,k,c,state_array,
-                                                      dx,prob_lo,prob_hi,time,*localprobparm); 
-
-                        specvel=tr_transport::specDiff(i,j,k,c,state_array,
-                                                       dx,prob_lo,prob_hi,time,*localprobparm); 
+                                                      dx,prob_lo,prob_hi,time,*localprobparm);
                     }
 
                     if(amrex::Math::abs(dcoeff)>maxdcoeff)

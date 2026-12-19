@@ -20,12 +20,16 @@ irreversibleArrheniusReaction::irreversibleArrheniusReaction(const word& name, c
 
     if( reactant_list.size() != m_reactant_stoch.size() )
     {
-        FatalErrorInFunction << "Number of reactants and stochiometric coefficients do not match" << endl;
+        FatalErrorInFunction
+            << "Number of reactants and stochiometric coefficients do not match\n"
+            << abort(FatalError);
     }
 
     if( product_list.size() != m_product_stoch.size() )
     {
-        FatalErrorInFunction << "Number of products and stochiometric coefficients do not match" << endl;
+        FatalErrorInFunction
+            << "Number of products and stochiometric coefficients do not match\n"
+            << abort(FatalError);
     }
     
     // Populate index arrays
@@ -93,12 +97,12 @@ scalarField irreversibleArrheniusReaction::computeMolarSources(const scalar& T, 
 
     forAll(m_reactant_index, id)
     {
-        molarSources[m_reactant_index[id]] = -m_reactant_stoch[id] * R; 
+        molarSources[m_reactant_index[id]] += -m_reactant_stoch[id] * R;
     }
 
     forAll(m_product_index, id)
     {
-        molarSources[m_product_index[id]] = m_product_stoch[id] * R; 
+        molarSources[m_product_index[id]] += m_product_stoch[id] * R;
     }
 
     return molarSources;

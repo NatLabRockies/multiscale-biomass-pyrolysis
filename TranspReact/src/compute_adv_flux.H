@@ -173,11 +173,28 @@ void compute_flux(
             left2[sweepdir] -= 3;
             right2[sweepdir] += 2;
 
-            int mask_L1=(using_ib==1)?int(phi(left1,CMASK_ID)):1;
-            int mask_L2=(using_ib==1)?int(phi(left2,CMASK_ID)):1;
+            int mask_L1=1;
+            int mask_L2=1;
+            int mask_R1=1;
+            int mask_R2=1;
 
-            int mask_R1=(using_ib==1)?int(phi(right1,CMASK_ID)):1;
-            int mask_R2=(using_ib==1)?int(phi(right2,CMASK_ID)):1;
+            if(using_ib==1)
+            {
+                if(!conjsolve)
+                {
+                    mask_L1=int(phi(left1,CMASK_ID));
+                    mask_L2=int(phi(left2,CMASK_ID));
+                    mask_R1=int(phi(right1,CMASK_ID));
+                    mask_R2=int(phi(right2,CMASK_ID));
+                }
+                else
+                {
+                    mask_L1=int(1.0-phi(left1,CMASK_ID));
+                    mask_L2=int(1.0-phi(left2,CMASK_ID));
+                    mask_R1=int(1.0-phi(right1,CMASK_ID));
+                    mask_R2=int(1.0-phi(right2,CMASK_ID));
+                }
+            }
 
             amrex::Real vel_Lm1, vel_Lm2, vel_Rp1, vel_Rp2;
 

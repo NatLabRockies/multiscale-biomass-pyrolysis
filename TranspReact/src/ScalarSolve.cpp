@@ -114,7 +114,7 @@ void TranspReact::update_advsrc_at_all_levels(int specid,Vector<MultiFab>& Sbord
                                               Vector<MultiFab>& adv_src, 
                                               amrex::Real cur_time,int conjsolve)
 {
-    int time=cur_time;
+    amrex::Real time=cur_time;
     ProbParm const* localprobparm = d_prob_parm;
 
     Vector< Array<MultiFab,AMREX_SPACEDIM> > flux(finest_level+1);
@@ -223,7 +223,7 @@ void TranspReact::update_advsrc_at_all_levels(int specid,Vector<MultiFab>& Sbord
                         // Calculate the advective source term component
                         IntVect iv_cell{AMREX_D_DECL(i, j, k)};
                         amrex::Real velr=tr_transport::compute_vel(iv_cell,0,specid,s_arr,dx,time,*localprobparm);
-                        advsrc_arr(i,j,k) -= velr / rval;
+                        advsrc_arr(i,j,k) -= (velr * s_arr(i,j,k,specid)) / rval;
                         });
             }
         }

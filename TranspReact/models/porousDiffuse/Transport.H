@@ -24,7 +24,7 @@ namespace tr_transport
         Real voidfrac=1.0-solidfrac;
 
         //https://en.wikipedia.org/wiki/Thermal_diffusivity
-        Real dcoeff_solid=0.082e-4;  //m2/s for wood
+        Real dcoeff_solid=0.082e-6;  //m2/s for wood (8.2e-8 m2/s)
 
         //https://www.engineeringtoolbox.com/air-thermal-diffusivity-d_2011.html
         Real dcoeff_gas=22.39e-6; //m2/s for air
