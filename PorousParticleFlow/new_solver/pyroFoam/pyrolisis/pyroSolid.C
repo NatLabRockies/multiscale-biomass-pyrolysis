@@ -1,5 +1,6 @@
 #include "pyroSolid.h"
 #include "irreversibleArrheniusReaction.h"
+#include "fluidReactionThermo.H"
 
 using namespace Foam;
 using namespace pyrolisis;
@@ -140,6 +141,7 @@ pyroSolid::pyroSolid(const fvMesh& mesh)
                 dimensionedScalar("Y",dimless,0.)
             )
         );
+        m_species[specieI].storeOldTime();
 
         m_rho[specieI] = scalar(readScalar(speciesDict.lookup("rho")));
         m_cp[specieI] = scalar(readScalar(speciesDict.lookup("cp")));
@@ -181,6 +183,7 @@ pyroSolid::pyroSolid(const fvMesh& mesh)
 
     m_rhoCp.correctBoundaryConditions();
     m_rhoCp.storeOldTime();
+    m_porosity.storeOldTime();
 
 
     List<word> reactionList(m_dict.lookup("reactions"));
@@ -236,7 +239,7 @@ void pyroSolid::evolve()
     forAll(m_mesh.C(), cellI)
     {
         // Skip if outside the solid
-        if ( m_porosity[cellI] > 0.999 )
+        if ( m_porosity.oldTime()[cellI] > 0.999 )
         {
             continue;
         }
@@ -250,7 +253,9 @@ void pyroSolid::evolve()
             //- Convert from [vol_specie/m3] to [mol_specie/m3] by multiplying by density and dividing
             //  by molar weight.
             //  Always use oldTime to make it work with pimple outer iterations.
-            Y[specieI] =  m_species[specieI][cellI] * ( m_rho[specieI] / m_molWeight[specieI] );
+            Y[specieI] = m_is_gas[specieI].first
+                ? scalar(0.0)
+                : m_species[specieI].oldTime()[cellI] * (m_rho[specieI] / m_molWeight[specieI]);
             //Y0[specieI] = Y[specieI];
         }
         scalarField ntot(m_species.size(),0.);
@@ -264,10 +269,34 @@ void pyroSolid::evolve()
                 ndot += m_reactions[reactI].computeMolarSources(m_T[cellI], Y);
             }
 
-            Y += sub_dt * ndot;
+            // Scale the combined rate vector uniformly when a solid reactant would
+            // go negative so product and gas rates match consumed solid mass.
+            scalar scale = 1.0;
+            forAll(Y, specieI)
+            {
+                if (!m_is_gas[specieI].first && ndot[specieI] < 0.0)
+                {
+                    const scalar maxRate = max(Y[specieI], scalar(0.0)) / sub_dt;
+                    scale = min(scale, maxRate / (-ndot[specieI]));
+                }
+            }
+            scale = max(scale, scalar(0.0));
 
+            const scalarField ndotClipped(scale * ndot);
+
+            Y += sub_dt * ndotClipped;
             Y = max(Y,0.);
-            ntot += ndot / scalar(m_nSubTimeSteps);
+            ntot += ndotClipped / scalar(m_nSubTimeSteps);
+
+            // Gas products transfer immediately to the fluid phase; keep them at
+            // zero inside the solid so they do not react on later substeps.
+            forAll(m_species, specieI)
+            {
+                if (m_is_gas[specieI].first)
+                {
+                    Y[specieI] = 0.;
+                }
+            }
         }
 
         /* Update reaction rate and concentration*/
@@ -387,21 +416,19 @@ void pyroSolid::updateHTC()
     const scalar Pr = 0.7;
     //volScalarField Nu = sqrt( mag(Kp) / mu ) / dimPS;   
     
-    // Withaker correlation
-    const volScalarField Nu = (1. - m_porosity) * ( 2. + 1.1 * pow(Re, 0.6) * pow(Pr,1.0/3.0));
-    
+    // Interfacial Nusselt correlation (paired with a_v = 6*(1 - porosity)/d_p below)
+    const volScalarField Nu = 2. + 1.1 * pow(Re, 0.6) * pow(Pr, 1.0/3.0);
+    const auto& thermo =
+        m_mesh.lookupObject<fluidReactionThermo>(basicThermo::dictName);
+    const tmp<volScalarField> tKappaGas(thermo.kappa());
+    const volScalarField& kappaGas = tKappaGas();
 
     forAll(m_htc, cellI)
     {
-        scalar kappa(0.);
-        
-        forAll(m_kappa, specieI)
-        {
-            kappa += m_kappa[specieI]*m_species[specieI][cellI];
-        }
-
         // Add surface area per unit volume to be consistent with equations
-        m_htc[cellI] = ( Nu[cellI]/m_poreSize * kappa ) * ( 6.0 * (1.0 - m_porosity[cellI] ) / m_poreSize);
+        m_htc[cellI] =
+            (Nu[cellI] / m_poreSize * kappaGas[cellI])
+          * (6.0 * (1.0 - m_porosity[cellI]) / m_poreSize);
     }
 
     m_htc.correctBoundaryConditions();

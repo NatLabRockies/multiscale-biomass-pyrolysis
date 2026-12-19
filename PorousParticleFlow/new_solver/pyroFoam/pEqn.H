@@ -6,6 +6,7 @@ if ((!mesh.steady() && !pimple.simpleRho()) || pimple.consistent())
 // Thermodynamic density needs to be updated by psi*d(p) after the
 // pressure solution
 const volScalarField psip0(psi*p);
+const volScalarField poroPsi(poro*psi);
 
 const volScalarField rAU("rAU", 1.0/UEqn.A());
 const surfaceScalarField rhorAUf("rhorAUf", fvc::interpolate(rho*rAU));
@@ -54,10 +55,10 @@ if (pimple.transonic())
     surfaceScalarField phid
     (
         "phid",
-        (fvc::interpolate(psi)/fvc::interpolate(rho))*phiHbyA
+        (fvc::interpolate(poroPsi)/fvc::interpolate(rho))*phiHbyA
     );
 
-    phiHbyA -= fvc::interpolate(psi*p)*phiHbyA/fvc::interpolate(rho);
+    phiHbyA -= fvc::interpolate(poroPsi*p)*phiHbyA/fvc::interpolate(rho);
 
     if (pimple.consistent())
     {
@@ -67,8 +68,9 @@ if (pimple.transonic())
 
     fvScalarMatrix pDDtEqn
     (
-        fvc::ddt(rho) + psi*correction(fvm::ddt(p))
+        fvc::ddt(rho) + poroPsi*correction(fvm::ddt(p))
       + fvc::div(phiHbyA) + fvm::div(phid, p)
+      - ps.mdot()
      ==
         fvModels.source(psi, p, rho.name())
     );
@@ -109,8 +111,9 @@ else
 
     fvScalarMatrix pDDtEqn
     (
-        fvc::ddt(rho) + psi*correction(fvm::ddt(p))
+        fvc::ddt(rho) + poroPsi*correction(fvm::ddt(p))
       + fvc::div(phiHbyA)
+      - ps.mdot()
      ==
         fvModels.source(psi, p, rho.name())
     );
@@ -171,8 +174,8 @@ if (mesh.steady())
 // to obey overall mass continuity
 if (adjustMass && !thermo.incompressible())
 {
-    p += (initialMass - fvc::domainIntegrate(thermo.rho()))
-        /fvc::domainIntegrate(psi);
+    p += (initialMass - fvc::domainIntegrate(poro*thermo.rho()))
+        /fvc::domainIntegrate(poroPsi);
     p.correctBoundaryConditions();
 }
 

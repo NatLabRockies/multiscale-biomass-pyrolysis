@@ -2,12 +2,15 @@
 
 MRF.correctBoundaryVelocity(U);
 
-Kp = tensor::I 
-    * mu * ( 1.0 - poro )
+const dimensionedScalar minPoro("minPoro", dimless, 1e-6);
+const volScalarField poroSafe(max(poro, minPoro));
+
+Kp = tensor::I
+    * mu * sqr(1.0 - poro)
     * (
-        (150. * (poro) )
+        150.0
         /
-        ( sqr(poro) * poro * sqr(pore_size) ) 
+        (pow3(poroSafe) * sqr(pore_size))
     );
 
 /*
@@ -22,12 +25,14 @@ Kp = tensor::I
 
 Kp.correctBoundaryConditions();
 
+const volScalarField KpIso(tr(Kp)/3.0);
+
 tmp<fvVectorMatrix> tUEqn
 (
     fvm::ddt(rho, U) + fvm::div(phi, U)
   + MRF.DDt(rho, U)
   + turbulence->divDevTau(U)
-  + fvm::Sp(tr(Kp), U) + ( (Kp - (tensor::I*tr(Kp)))&U )
+  + fvm::Sp(KpIso, U) + ((Kp - (tensor::I*KpIso)) & U)
  ==
     fvModels.source(rho, U)
 );

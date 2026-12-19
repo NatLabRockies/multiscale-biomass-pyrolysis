@@ -23,7 +23,7 @@ forAll(Y_solid, i)
         //- Make sure species get transferred
         if (speciesTransferList[i].first)
         {
-            Y[speciesTransferList[i].second] += Yi;
+            Y[speciesTransferList[i].second] += Yi * (rho_solid / rho);
             Yi *= 0.;
         }
     }
@@ -33,7 +33,7 @@ composition_solid.normalise();
 
 //- Recompute alpha
 {
-    volScalarField frac_vol_lost = (thermo_solid.rho() - rho_solid)/rho_solid;
+    volScalarField frac_vol_lost = (rho_solid - thermo_solid.rho())/rho_solid;
 
     alpha = alpha*(1.0 - frac_vol_lost);
 

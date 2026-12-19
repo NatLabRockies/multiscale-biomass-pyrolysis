@@ -32,7 +32,8 @@ forAll(Y, i)
         if( ps.isGasTransferSpecie(Yi.name()) )
         {
             YiEqn -= ps.RR(Yi.name());
-            RRQdot -= ps.RR(Yi.name())*dimensionedScalar("Hf",dimEnergy/dimMass, composition.Hf(i) );
+            // Gas energy uses sensibleEnthalpy; formation enthalpy cancels with
+            // species continuity and is omitted without solid-phase Hf data.
         }
 
         YiEqn.relax();

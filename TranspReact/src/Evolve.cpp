@@ -491,7 +491,7 @@ void TranspReact::Evolve_split()
                                     int only_steady_sources=1;
                                     update_rxnsrc_at_level(lev, Sborder[lev], rxn_src_steady[lev], cur_time+time_offset, only_steady_sources);
                                 }
-                                implicit_solve_scalar(cur_time+time_offset, dt_common, ind, Sborder, Sborder_old, rxn_src, adv_src,csolve);
+                                implicit_solve_scalar(cur_time+time_offset, dt_common, ind, Sborder, Sborder_old, rxn_src_steady, adv_src,csolve);
                                 amrex::Print()<<"conjugate solve for spec "<<ind<<" ends:"<<csolve<<"==============\n";
                             }
                         }
